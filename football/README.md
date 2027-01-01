@@ -50,7 +50,17 @@ Each match shows 11 groups of factors: form, momentum, fatigue, table pressure, 
 - Without odds, style and table pressure helped. The "stats only" probabilities use them. On the later seasons style held up, but the table pressure gain was within noise.
 - On top of bookmaker odds, no group helped. Using all of them at once scored worse than using none. The final probabilities therefore use none.
 
-Fatigue counts league matches only. Cup and European matches are not in the data. Neither are lineups, injuries, suspensions, manager changes, weather or news.
+Fatigue counts league matches only. Live predictions do not use cup matches, lineups, injuries, suspensions, manager changes, weather or news.
+
+### Lineups, absences and European fatigue
+
+`python lineups.py` tests these on the top five leagues, with 3,578 selection and 4,004 holdout matches. It downloads about 200 MB the first time.
+
+- No group improved predictions, with or without odds, so none is used.
+- The lineup signal is real. How many regulars start predicts how the odds move between the early and closing prices (correlation +0.28).
+- The closing odds already contain it. Against them, the correlation with results is +0.01, which is within noise.
+
+Lineup data: [11footy](https://github.com/fm-devlab/11footy-dataset), CC BY-NC 4.0, for non-commercial use only. Its only release so far is from 10 November 2026, so it cannot serve live predictions.
 
 ## Data
 

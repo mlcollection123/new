@@ -1,0 +1,86 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Football match analysis</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1a14);--ink:light-dark(#14211a,#eaf2ec);--mute:light-dark(#55645b,#a3b5aa);--line:light-dark(#d5ddd7,#2c3c32);--panel:light-dark(#eef4ef,#17251d);--home:light-dark(#1d6b40,#4fb37c);--draw:light-dark(#b9c4bc,#56675c);--away:light-dark(#1f4e8c,#6fa3e6);--card:#f5c400}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-x:clip}
+header,main{padding:24px max(4vw,16px)}header{background:#14532f;color:#fff}
+header>*,main{max-width:1180px;margin-inline:auto}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 8px}header p{margin:0 auto 4px;max-width:1180px}
+.warn{background:var(--card);color:#14211a;padding:8px 12px;border-radius:4px;margin-top:12px!important}
+form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;background:var(--panel);padding:16px;border-radius:6px}
+label{font-size:14px;color:var(--mute);display:block}
+input,select,button{font:inherit;width:100%;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+.ck{display:flex;align-items:center;gap:8px;color:var(--ink)}.ck input{width:20px;min-height:20px;flex:none}
+:focus-visible{outline:3px solid var(--card);outline-offset:1px}
+#count{margin:16px 0 4px;font-weight:600}
+details{border-top:1px solid var(--line)}summary{cursor:pointer;padding:14px 0;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.5fr) minmax(0,1fr);gap:8px 20px;align-items:center;list-style:none}
+summary small,.note{color:var(--mute);font-size:14px}summary b{font-size:18px}
+.bar{display:flex;height:28px;border-radius:3px;overflow:hidden;font-size:13px;font-weight:600}
+.bar i{font-style:normal;display:grid;place-items:center;overflow:hidden;color:light-dark(#fff,#0f1a14)}
+.bar .d{color:light-dark(#14211a,#fff)}
+.tag{background:var(--card);color:#14211a;border-radius:3px;padding:1px 7px;font-size:14px;font-weight:600}
+.body{padding:4px 0 24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:20px 32px}
+h2{font-size:17px;margin:8px 0 4px}table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;vertical-align:top}
+td:first-child,th:first-child{text-align:left;padding-left:0}th{color:var(--mute);font-weight:500}
+@media(max-width:700px){summary{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header><h1>Football match analysis</h1><p id="made"></p>
+<p class="warn">Paper bets only. In testing, no factor beat the bookmaker odds, so a high probability is not a reason to bet.</p></header>
+<main><form id="f">
+<label>Team<input id="team" type="search"></label>
+<label>League<select id="league"><option value="">All leagues</option></select></label>
+<label>Date<select id="date"><option value="">All dates</option></select></label>
+<label>Outcome<select id="pick"><option value="">Most likely result</option></select></label>
+<label>Chance from, %<input id="minp" type="number" min="0" max="100"></label>
+<label>Chance to, %<input id="maxp" type="number" min="0" max="100"></label>
+<label>Best odds from<input id="mino" type="number" min="1" step="0.1"></label>
+<label>Best odds to<input id="maxo" type="number" min="1" step="0.1"></label>
+<label>Edge from, %<input id="mine" type="number" step="1"></label>
+<label>Rested at least, days<input id="rest" type="number" min="0" max="14"></label>
+<label>Sort by<select id="sort"><option value="time">Kickoff</option><option value="p">Chance</option><option value="o">Best odds</option><option value="e">Edge</option><option value="gap">Stats model disagrees most</option></select></label>
+<label class="ck"><input id="agree" type="checkbox">Stats model agrees</label>
+<label class="ck"><input id="paper" type="checkbox">Paper bets only</label>
+<button type="reset">Clear filters</button></form>
+<p id="count" aria-live="polite"></p><p class="note">Open a match to see everything behind it. Odds and edge exist only for results and over/under 2.5.</p>
+<div id="list"></div></main>
+<script>{
+const D=__DATA__,$=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),pc=x=>(100*x).toFixed(0)+'%',sg=x=>(x>0?'+':'')+(100*x).toFixed(1)+'%';
+const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+$('made').textContent=D.cards.length+' matches, analysed '+nice(D.made.slice(0,10))+' at '+D.made.slice(11)+' UK time';
+const opt=(id,v)=>v.forEach(([a,b])=>$(id).add(new Option(b,a)));
+opt('league',[...new Set(D.cards.map(c=>c.league))].sort().map(x=>[x,x]));
+opt('date',[...new Set(D.cards.map(c=>c.date))].sort().map(x=>[x,nice(x)]));
+opt('pick',['Home','Draw','Away','Over 2.5','Under 2.5',...Object.keys(D.cards.find(c=>c.goals)?.extra||{})].map(x=>[x,x]));
+const all=c=>Object.values(c.markets).flat(),res=c=>c.markets['1X2'],max=(a,k)=>a.reduce((x,y)=>y[k]>x[k]?y:x);
+const choose=(c,n)=>n?all(c).find(x=>x.pick===n)||(n in c.extra?{pick:n,prob:c.extra[n]}:null):res(c)?max(res(c),'prob'):null;
+const lead=(c,x)=>{const m=Object.values(c.markets).find(m=>m.includes(x));return m&&max(m,'stats')===x};
+const num=i=>$(i).value===''?null:+$(i).value;
+const tbl=(h,r)=>`<table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${r.map(a=>`<tr>${a.map(x=>`<td>${esc(x??'unknown')}</td>`).join('')}</tr>`).join('')}</table>`;
+const body=c=>`<div><h2>Probabilities</h2>${tbl(['Outcome','Final','Stats only','Best odds','Edge'],all(c).map(x=>[x.pick,pc(x.prob),pc(x.stats),x.price.toFixed(2),sg(x.edge)]))}
+<p class="note">Final combines bookmaker odds and team ratings. Stats only ignores odds and adds ${esc([...new Set(Object.values(D.used).flatMap(u=>u['stats only']))].join(' and ')||'nothing else')}.</p></div>
+${c.goals?`<div><h2>Goals</h2>${tbl(['Market','Chance'],[['Expected goals',c.goals.map(x=>x.toFixed(1)).join(' to ')],...Object.entries(c.extra).map(([k,v])=>[k,pc(v)]),...c.scores.map(([s,p])=>['Score '+s,pc(p)])])}</div>`:''}
+${Object.entries(c.factors).map(([g,f])=>`<div><h2>${esc(g[0].toUpperCase()+g.slice(1))}</h2>${tbl(['',c.home,c.away],Object.entries(f).map(([k,v])=>[k,...v]))}</div>`).join('')}
+<div><h2>Match</h2>${tbl(['',''],Object.entries(c.match).map(([k,v])=>[k,['Midweek','Evening kickoff'].includes(k)?(v?'Yes':'No'):k==='Season played'&&v!=null?pc(v):v]))}</div>`;
+const row=({c,x})=>{const r=res(c),b=all(c).filter(y=>y.edge>D.edge);
+return`<details data-i="${D.cards.indexOf(c)}"><summary><span><small>${nice(c.date)} ${esc(c.time)}, ${esc(c.league)}</small><br><b>${esc(c.home)} v ${esc(c.away)}</b></span>
+<span>${r?`<span class="bar" role="img" aria-label="Home ${pc(r[0].prob)}, draw ${pc(r[1].prob)}, away ${pc(r[2].prob)}">${r.map((y,i)=>`<i class="${'hda'[i]}" style="width:${100*y.prob}%;background:var(--${['home','draw','away'][i]})">${pc(y.prob)}</i>`).join('')}</span>`:''}</span>
+<span>${esc(x.pick)} ${pc(x.prob)}<br><small>${x.price?`best odds ${x.price.toFixed(2)}, edge ${sg(x.edge)}`:`fair odds ${(1/x.prob).toFixed(2)}`}</small>${b.map(y=>` <span class="tag">Paper bet: ${esc(y.pick)}</span>`).join('')}</span></summary><div class="body"></div></details>`};
+const draw=()=>{const q=$('team').value.trim().toLowerCase(),n=$('pick').value,
+lim=(v,a,b)=>(a===null||v>=a)&&(b===null||v<=b),R=num('rest'),s=$('sort').value;
+let L=D.cards.map(c=>({c,x:choose(c,n)})).filter(({c,x})=>x&&(c.home+'|'+c.away).toLowerCase().includes(q)
+&&(!$('league').value||c.league===$('league').value)&&(!$('date').value||c.date===$('date').value)
+&&lim(100*x.prob,num('minp'),num('maxp'))
+&&(num('mino')===null&&num('maxo')===null||x.price&&lim(x.price,num('mino'),num('maxo')))
+&&(num('mine')===null||x.edge!==undefined&&100*x.edge>=num('mine'))
+&&(R===null||Object.values(c.factors.fatigue)[0].every(v=>v!==null&&v>=R))
+&&(!$('agree').checked||lead(c,x))&&(!$('paper').checked||all(c).some(y=>y.edge>D.edge)));
+const key={time:r=>0,p:r=>-r.x.prob,o:r=>-(r.x.price||0),e:r=>-(r.x.edge??-9),gap:r=>-Math.abs(r.x.prob-(r.x.stats??r.x.prob))}[s];
+L.sort((a,b)=>key(a)-key(b)||(a.c.date+a.c.time).localeCompare(b.c.date+b.c.time));
+$('count').textContent=L.length?`${L.length} of ${D.cards.length} matches`:'No match passes these filters. Clear one to see more.';
+$('list').innerHTML=L.map(row).join('')};
+$('list').addEventListener('toggle',e=>{const b=e.target.querySelector('.body');if(e.target.open&&!b.innerHTML)b.innerHTML=body(D.cards[e.target.dataset.i])},true);
+$('f').addEventListener('input',draw);$('f').addEventListener('submit',e=>e.preventDefault());$('f').addEventListener('reset',()=>setTimeout(draw));draw();
+}</script></body></html>

@@ -17,16 +17,25 @@ df = data.matches()
 t = pd.Timestamp("2026-11-06")
 agent.EDGE = 0.0  # low enough to produce paper bets in one week
 fx = df[(df.Date >= t) & (df.Date < t + pd.Timedelta(days=4))]
-a = agent.predict(df, fx, t)
+cards = agent.analyse(df, fx, t)
+a = agent.to_log(cards, t)
 bad = df.copy()
-bad.loc[bad.Date >= t, ["FTHG", "FTAG", "HST", "AST"]] = 9
-pd.testing.assert_frame_equal(a, agent.predict(bad, fx, t))
+bad.loc[bad.Date >= t, agent.RESULT_COLS] = 9
+assert agent.analyse(bad, fx, t) == cards  # covers every factor, not only the probabilities
 
 s = agent.settle(a, df)
 assert len(s) and s.Result.notna().all()
 b = s[s.PaperBet.notna()]
 assert len(b) > 5 and b.CLV.notna().all()
 assert np.allclose(b.Profit, np.where(b.PaperBet == b.Result, b.Price - 1, -1))
+# Spot-check factors against a direct lookup.
+for c in cards[::9]:
+    h = df[(df.Date < c["date"]) & ((df.HomeTeam == c["home"]) | (df.AwayTeam == c["home"]))].tail(5)
+    gd = np.where(h.HomeTeam == c["home"], h.FTHG - h.FTAG, h.FTAG - h.FTHG)
+    f = c["factors"]["form"]
+    assert abs(f["Points per game, last 5"][0] - np.select([gd > 0, gd == 0], [3, 1]).mean()) < 0.01
+    assert abs(f["Goal difference per game, last 5"][0] - gd.mean()) < 0.01
+
 # Settled results agree with an independent lookup.
 m = s[s.Market == "1X2"].merge(df.assign(Date=df.Date.dt.strftime("%Y-%m-%d")), on=["Date", "Div", "HomeTeam", "AwayTeam"])
 want = np.select([m.FTHG > m.FTAG, m.FTHG == m.FTAG], ["Home", "Draw"], "Away")

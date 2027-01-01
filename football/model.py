@@ -2,6 +2,7 @@
 import numpy as np
 from scipy import sparse
 from scipy.optimize import minimize
+from scipy.spatial import cKDTree
 from scipy.stats import poisson
 
 HALF_LIFE = 250.0   # days
@@ -59,8 +60,8 @@ class Ratings:
         return out
 
 
-def market_probs(xg):
-    """Expected goals -> {market: probabilities}."""
+def score_grid(xg):
+    """Probability of every score up to 10-10."""
     k = np.arange(GRID)
     g = poisson.pmf(k, xg[:, :1])[:, :, None] * poisson.pmf(k, xg[:, 1:])[:, None, :]
     lh, la = xg[:, 0], xg[:, 1]
@@ -68,11 +69,36 @@ def market_probs(xg):
     g[:, 0, 1] *= 1 + lh * RHO
     g[:, 1, 0] *= 1 + la * RHO
     g[:, 1, 1] *= 1 - RHO
-    g /= g.sum(axis=(1, 2), keepdims=True)
+    return g / g.sum(axis=(1, 2), keepdims=True)
+
+
+def market_probs(xg):
+    """Expected goals -> {market: probabilities}."""
+    g = score_grid(xg)
     i, j = np.indices((GRID, GRID))
     def s(mask):
         return g[:, mask].sum(axis=1)
     return {"1X2": np.c_[s(i > j), s(i == j), s(i < j)], "OU2.5": np.c_[s(i + j > 2), s(i + j < 3)]}
+
+
+def extra_markets(xg):
+    g = score_grid(xg)
+    i, j = np.indices((GRID, GRID))
+    return {"Both teams score": g[:, (i > 0) & (j > 0)].sum(1), "Over 1.5": g[:, i + j > 1].sum(1),
+            "Over 3.5": g[:, i + j > 3].sum(1), "Home or draw": g[:, i >= j].sum(1),
+            "Away or draw": g[:, i <= j].sum(1), "Home clean sheet": g[:, j == 0].sum(1),
+            "Away clean sheet": g[:, i == 0].sum(1)}
+
+
+def implied_goals(p1x2, pou):
+    """Expected goals that best reproduce the final 1X2 and over/under probabilities."""
+    k = np.arange(0.1, 5.0, 0.04)
+    grid = np.array(np.meshgrid(k, k)).reshape(2, -1).T
+    q = market_probs(grid)
+    want = np.c_[p1x2, pou[:, :1]]
+    out, ok = np.full((len(want), 2), np.nan), np.isfinite(want).all(axis=1)
+    out[ok] = grid[cKDTree(np.c_[q["1X2"], q["OU2.5"][:, :1]]).query(want[ok])[1]]
+    return out
 
 
 def fair(o):

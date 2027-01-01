@@ -25,7 +25,8 @@ FIRST_SEASON = 2019
 # Column order is the outcome order everywhere: home, draw, away / over, under.
 MARKETS = {"1X2": ["H", "D", "A"], "OU2.5": [">2.5", "<2.5"]}
 
-KEEP = ["Div", "Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "HST", "AST"] + [
+KEEP = ["Div", "Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "HST", "AST",
+        "HTHG", "HTAG", "HS", "AS", "HC", "AC", "HF", "AF", "HY", "AY", "HR", "AR", "Referee", "Time"] + [
     b + o for b in ("Avg", "Max", "B365", "AvgC") for m in MARKETS.values() for o in m]
 
 

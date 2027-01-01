@@ -78,11 +78,13 @@ def run():
     probs, probs28 = model.market_probs(xg), model.market_probs(stale)
     hold = (df["Season"] >= HOLDOUT).to_numpy()
     print(f"Holdout: {hold.sum()} matches, {df.Date[hold].min().date()} to {df.Date[hold].max().date()}")
+    final = {}
     for m in data.MARKETS:
         y = outcomes(df, m)
         price = {b: data.odds(df, b, m) for b in ("Avg", "Max", "B365", "AvgC")}
         pm, pc = model.fair(price["Avg"]), model.fair(price["AvgC"])
         p, w = blended(df, pm, probs[m], y)
+        final[m] = p
         # The raw model is underconfident. Recalibrate it on earlier seasons, without odds.
         flat = np.full(pm.shape, 1 / pm.shape[1])
         q7, q28 = blended(df, flat, probs[m], y)[0], blended(df, flat, probs28[m], y)[0]
@@ -102,6 +104,16 @@ def run():
                 for edge in (0.02, 0.05):
                     prof, clv, _ = simulate(q[ok], price[book][ok], pc[ok], y[ok], edge)
                     print(line(f"{src} @ {book}, edge>{edge:.0%}", prof, clv))
+    print("\n== Extra markets on the holdout: predicted average, actual rate, log loss against always guessing the rate ==")
+    gh, ga = df["FTHG"].to_numpy(), df["FTAG"].to_numpy()
+    actual = {"Both teams score": (gh > 0) & (ga > 0), "Over 1.5": gh + ga > 1, "Over 3.5": gh + ga > 3,
+              "Home or draw": gh >= ga, "Away or draw": gh <= ga, "Home clean sheet": ga == 0, "Away clean sheet": gh == 0}
+    for name, q in model.extra_markets(model.implied_goals(final["1X2"], final["OU2.5"])).items():
+        ok = hold & np.isfinite(q)
+        a, q = actual[name][ok], q[ok]
+        r = a.mean()
+        print(f"  {name:<18} {q.mean():.1%}  {r:.1%}   {-np.log(np.where(a, q, 1 - q)).mean():.4f} "
+              f"against {-np.log(np.where(a, r, 1 - r)).mean():.4f}")
 
 
 if __name__ == "__main__":

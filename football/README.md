@@ -53,6 +53,21 @@ In the 16 other leagues (11,245 matches), our model scored 1.0277 and the closin
 - Home/draw/away paper bets at the 5% threshold returned +11.4% over 412 bets, with a 95% range of -1.3% to +24.1%. That does not prove a profit.
 - That result assumes the best price across all bookmakers on every bet. The 5% threshold was also chosen after seeing an earlier run, so only new logged predictions can confirm it.
 
+### Do the percentages hold up?
+
+On the 2024-26 holdout, predicted chances matched what happened:
+
+| Filter | Matches | Average chance given | Came true |
+|---|---|---|---|
+| Home win 70%+ | 1,418 | 79% | 79% |
+| Away win 70%+ | 395 | 77% | 75% |
+| Over 1.5 goals 80%+ | 5,186 | 84% | 84% |
+| Over 2.5 goals 60%+ | 3,461 | 66% | 65% |
+| Both teams score 60%+ | 2,252 | 63% | 63% |
+| Not both teams score 60%+ | 778 | 63% | 59% |
+
+Honest percentages are not the same as profit, because bookmaker prices already reflect them.
+
 ## Factors
 
 Each match shows 11 groups of factors: form, momentum, fatigue, table pressure, venue form, head-to-head, style, discipline, finishing luck, referee and calendar. "Momentum" stands in for psychology: streaks, reaction to heavy defeats, lost leads and comebacks.

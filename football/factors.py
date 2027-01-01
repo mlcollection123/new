@@ -7,6 +7,7 @@ import json
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import leagues  # first: it limits numpy to one thread per process
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize

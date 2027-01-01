@@ -1,6 +1,7 @@
 {
  "1X2": {
   "stats only": [
+   "form",
    "table pressure",
    "style"
   ],
@@ -8,7 +9,9 @@
  },
  "OU2.5": {
   "stats only": [
+   "form",
    "table pressure",
+   "venue form",
    "style"
   ],
   "with odds": []

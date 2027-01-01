@@ -56,19 +56,19 @@ def build(df, xg):
     hist = defaultdict(lambda: deque(maxlen=12))
     venue, h2h, refs = (defaultdict(lambda: deque(maxlen=k)) for k in (8, 6, 60))
     tables = defaultdict(dict)
-    c = {k: df[k].to_numpy() for k in ("Div", "Season", "HomeTeam", "AwayTeam", "Referee", "Time")}
+    c = {k: df[k].to_numpy() for k in ("Div", "Comp", "HomeTeam", "AwayTeam", "Referee", "Time")}
     num = {k: pd.to_numeric(df[k], errors="coerce").to_numpy(float) for k in
            ("FTHG", "FTAG", "HTHG", "HTAG", "HS", "AS", "HST", "AST", "HC", "AC", "HF", "AF", "HY", "AY", "HR", "AR")}
     day = df["Date"].to_numpy().astype("datetime64[D]").astype(int)
     dow = df["Date"].dt.dayofweek.to_numpy()
-    size = df.groupby(["Div", "Season"])["HomeTeam"].transform("nunique").to_numpy()
+    size = df.groupby(["Div", "Comp"])["HomeTeam"].transform("nunique").to_numpy()
     i = 0
     while i < n:
         j = i
         while j < n and day[j] == day[i]:
             j += 1
         for m in range(i, j):
-            tab = tables[c["Div"][m], c["Season"][m]]
+            tab = tables[c["Div"][m], c["Comp"][m]]
             h, a = c["HomeTeam"][m], c["AwayTeam"][m]
             games = (size[m] - 1) * 2
             prog = min((tab.get(h, (0, 0))[1] + tab.get(a, (0, 0))[1]) / 2 / max(games, 1), 1)
@@ -101,7 +101,7 @@ def build(df, xg):
             if v["FTHG"] != v["FTHG"]:
                 continue
             h, a = c["HomeTeam"][m], c["AwayTeam"][m]
-            tab = tables[c["Div"][m], c["Season"][m]]
+            tab = tables[c["Div"][m], c["Comp"][m]]
             exp = xg[m, 0] - xg[m, 1]
             gd = v["FTHG"] - v["FTAG"]
             for s, (team, x, y, sg) in enumerate(((h, "H", "A", 1), (a, "A", "H", -1))):

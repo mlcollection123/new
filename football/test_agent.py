@@ -1,4 +1,5 @@
 """Run: python test_agent.py (needs downloaded data)."""
+import leagues  # first: it limits numpy to one thread per process
 import numpy as np
 import pandas as pd
 
@@ -42,3 +43,12 @@ want = np.select([m.FTHG > m.FTAG, m.FTHG == m.FTAG], ["Home", "Draw"], "Away")
 assert (m.Result == want).all() and len(m) == (s.Market == "1X2").sum()
 agent.report(s)
 print("ok")
+
+# Team names from two sources. The wrong fixture must not win.
+import live
+assert live._alike("Man United", "Manchester United") > 0.9 > live._alike("Arsenal", "Everton")
+# Leagues without odds or shot data still get predictions, and no paper bets.
+x = df[(df.Div == "BRA") & (df.Date >= "2026-11-20")].head(4)
+c = agent.analyse(df, x, pd.Timestamp("2026-11-20"))
+assert len(c) == 4 and all(k["markets"]["1X2"][0]["price"] is None for k in c) and agent.to_log(c, t).empty
+print("ok: names and extra leagues")

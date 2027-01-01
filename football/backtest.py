@@ -1,6 +1,7 @@
 """Walk-forward backtest. Every prediction uses only earlier matches."""
 from concurrent.futures import ProcessPoolExecutor
 
+import leagues  # first: it limits numpy to one thread per process
 import numpy as np
 import pandas as pd
 
@@ -104,6 +105,14 @@ def run():
                 for edge in (0.02, 0.05):
                     prof, clv, _ = simulate(q[ok], price[book][ok], pc[ok], y[ok], edge)
                     print(line(f"{src} @ {book}, edge>{edge:.0%}", prof, clv))
+    y = outcomes(df, "1X2")
+    q = blended(df, np.full(probs["1X2"].shape, 1 / 3), probs["1X2"], y)[0]
+    close = model.fair(data.odds(df, "AvgC", "1X2"))
+    ok = hold & df["Div"].isin(leagues.EXTRA).to_numpy() & np.isfinite(np.c_[q, close]).all(axis=1)
+    print(f"\n== 1X2 in the {len(leagues.EXTRA)} extra leagues ({ok.sum()} matches, closing odds only) ==")
+    for name, p in [("our model, weekly refit", q), ("bookmaker average, closing", close)]:
+        print(f"  {name:<34} {logloss(p[ok], y[ok]).mean():.4f}   {(p[ok].argmax(1) == y[ok]).mean():.1%}")
+
     print("\n== Extra markets on the holdout: predicted average, actual rate, log loss against always guessing the rate ==")
     gh, ga = df["FTHG"].to_numpy(), df["FTAG"].to_numpy()
     actual = {"Both teams score": (gh > 0) & (ga > 0), "Over 1.5": gh + ga > 1, "Over 3.5": gh + ga > 3,

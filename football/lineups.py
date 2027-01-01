@@ -10,6 +10,7 @@ import urllib.request
 from collections import Counter, defaultdict, deque
 from concurrent.futures import ProcessPoolExecutor
 
+import leagues  # first: it limits numpy to one thread per process
 import numpy as np
 import pandas as pd
 

@@ -2,25 +2,20 @@
 import io
 import sys
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+import leagues
+
 DATA = Path(__file__).parent / "data"
-# Official site first, then a public daily mirror for networks that block it.
-SOURCES = [
-    ("https://www.football-data.co.uk/mmz4281/{season}/{div}.csv",
-     "https://www.football-data.co.uk/fixtures.csv"),
-    ("https://raw.githubusercontent.com/maparan1903-bit/futbol-veri-deposu/HEAD/data/fd/{season}/{div}.csv",
-     "https://raw.githubusercontent.com/maparan1903-bit/futbol-veri-deposu/HEAD/data/fd/fixtures.csv"),
-]
-COUNTRY = {
-    "E0": "ENG", "E1": "ENG", "E2": "ENG", "E3": "ENG", "SC0": "SCO",
-    "D1": "GER", "D2": "GER", "I1": "ITA", "I2": "ITA", "SP1": "ESP", "SP2": "ESP",
-    "F1": "FRA", "F2": "FRA", "N1": "NED", "B1": "BEL", "P1": "POR", "T1": "TUR", "G1": "GRE",
-}
+SITE = "https://football-data.co.uk/"
+# Third-party copy of part of the site, used only when the site itself fails.
+MIRROR = "https://raw.githubusercontent.com/maparan1903-bit/futbol-veri-deposu/HEAD/data/fd/"
+COUNTRY = {d: v[0] for d, v in leagues.MAIN.items()} | {d: d for d in leagues.EXTRA}
 FIRST_SEASON = 2019
 # Column order is the outcome order everywhere: home, draw, away / over, under.
 MARKETS = {"1X2": ["H", "D", "A"], "OU2.5": [">2.5", "<2.5"]}
@@ -50,30 +45,34 @@ def _parse(raw):
     raise ValueError("cannot decode CSV")
 
 
+def _refresh(job):
+    name, urls = job
+    for url in urls:
+        try:
+            raw = _get(url)
+            if not {"HomeTeam", "Home"} & set(_parse(raw).columns):
+                raise ValueError("unexpected file content")
+        except Exception:
+            continue
+        (DATA / name).write_bytes(raw)
+        return name, url
+    return name, None
+
+
 def update():
     """Fetch missing seasons, and always refresh the current season and fixtures."""
     DATA.mkdir(exist_ok=True)
-    all_seasons = seasons()
-    jobs = [("fixtures.csv", None, None)] + [
-        (f"{s}_{d}.csv", s, d) for s in all_seasons for d in COUNTRY
-        if s == all_seasons[-1] or not (DATA / f"{s}_{d}.csv").exists()]
-    failed, order = [], list(SOURCES)
-    for name, s, d in jobs:
-        for src in list(order):
-            url = src[1] if s is None else src[0].format(season=s, div=d)
-            try:
-                raw = _get(url)
-                if "HomeTeam" not in _parse(raw).columns:
-                    raise ValueError("unexpected file content")
-            except Exception:
-                continue
-            (DATA / name).write_bytes(raw)
-            order.remove(src)
-            order.insert(0, src)  # stay with the source that works
-            break
-        else:
-            failed.append(name)
-    print(f"data: {len(jobs) - len(failed)}/{len(jobs)} files refreshed from {order[0][1].split('/')[2]}")
+    every = seasons()
+    jobs = [("fixtures.csv", [SITE + "fixtures.csv", MIRROR + "fixtures.csv"]),
+            ("fixtures_extra.csv", [SITE + "new_league_fixtures.csv"])]
+    jobs += [(f"{s}_{d}.csv", [f"{SITE}mmz4281/{s}/{d}.csv", f"{MIRROR}{s}/{d}.csv"])
+             for s in every for d in leagues.MAIN if s == every[-1] or not (DATA / f"{s}_{d}.csv").exists()]
+    jobs += [(f"extra_{d}.csv", [f"{SITE}new/{d}.csv"]) for d in leagues.EXTRA]
+    with ThreadPoolExecutor(4) as pool:
+        done = list(pool.map(_refresh, jobs))
+    failed = [n for n, url in done if url is None]
+    mirrored = sum(url is not None and url.startswith(MIRROR) for _, url in done)
+    print(f"data: {len(done) - len(failed)}/{len(done)} files refreshed" + (f", {mirrored} from the mirror" if mirrored else ""))
     if failed:
         print("data: NOT refreshed:", ", ".join(failed), file=sys.stderr)
     return failed
@@ -86,20 +85,37 @@ def _clean(df):
     return df
 
 
+def _extra(raw):
+    """Bring a one-file league into the same columns."""
+    t = _parse(raw)
+    code = {v[0]: d for d, v in leagues.EXTRA.items()}
+    t = t.rename(columns={"Home": "HomeTeam", "Away": "AwayTeam", "HG": "FTHG", "AG": "FTAG", "Season": "Comp"})
+    return _clean(t.assign(Div=t["Country"].str.strip().map(code)))
+
+
 def matches():
+    """Played matches. Season is the July-June year, used to split tests. Comp is the league's own season."""
     frames = []
     for f in sorted(DATA.glob("[0-9]*_*.csv")):
-        t = _parse(f.read_bytes())
-        frames.append(t.reindex(columns=KEEP).assign(Season=f.name[:4]))
+        t = _clean(_parse(f.read_bytes()))
+        frames.append(t.reindex(columns=KEEP + ["Country"]).assign(Season=f.name[:4], Comp=f.name[:4]))
+    for f in sorted(DATA.glob("extra_*.csv")):
+        t = _extra(f.read_bytes())
+        t = t[t["Date"] >= f"{FIRST_SEASON}-07-01"]
+        y = t["Date"].dt.year - (t["Date"].dt.month < 7)
+        code = (y % 100).map("{:02d}".format) + ((y + 1) % 100).map("{:02d}".format)
+        frames.append(t.reindex(columns=KEEP + ["Country"]).assign(Season=code, Comp=t["Comp"].astype(str)))
     if not frames:
         raise SystemExit("No data. Run: python agent.py update")
-    df = _clean(pd.concat(frames, ignore_index=True)).dropna(subset=["FTHG", "FTAG"])
+    df = pd.concat(frames, ignore_index=True).dropna(subset=["FTHG", "FTAG"])
     return df.sort_values(["Date", "Div", "HomeTeam"], ignore_index=True)
 
 
 def fixtures():
-    df = _clean(_parse((DATA / "fixtures.csv").read_bytes()))
-    return df.sort_values(["Date", "Div"], ignore_index=True)
+    frames = [_clean(_parse((DATA / "fixtures.csv").read_bytes()))]
+    if (DATA / "fixtures_extra.csv").exists():
+        frames.append(_extra((DATA / "fixtures_extra.csv").read_bytes()))
+    return pd.concat(frames, ignore_index=True).sort_values(["Date", "Div"], ignore_index=True)
 
 
 def odds(df, book, market):

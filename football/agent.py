@@ -2,6 +2,7 @@
 
 python agent.py run       refresh data, settle old predictions, predict upcoming matches
 python agent.py show      filter the latest predictions (--help lists the filters)
+python agent.py live      live scores now (--all adds finished and later matches)
 python agent.py factors   retest every factor group and update which ones are used
 python agent.py report    scorecard by month
 python agent.py backtest  rerun the historical test
@@ -14,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import leagues  # first: it limits numpy to one thread per process
 import numpy as np
 import pandas as pd
 
@@ -21,6 +23,7 @@ import backtest
 import context
 import data
 import factors
+import live
 import model
 
 HERE = Path(__file__).parent
@@ -28,12 +31,6 @@ LOG, CARDS, PAGE = HERE / "predictions.csv", data.DATA / "upcoming.json", HERE /
 EDGE = 0.05  # flag a paper bet when probability * best price - 1 exceeds this
 KEY = ["Date", "Div", "HomeTeam", "AwayTeam", "Market"]
 RESULT_COLS = ["FTHG", "FTAG", "HTHG", "HTAG", "HS", "AS", "HST", "AST", "HC", "AC", "HF", "AF", "HY", "AY", "HR", "AR"]
-LEAGUES = {"E0": "England Premier League", "E1": "England Championship", "E2": "England League One",
-           "E3": "England League Two", "SC0": "Scotland Premiership", "D1": "Germany Bundesliga",
-           "D2": "Germany 2. Bundesliga", "I1": "Italy Serie A", "I2": "Italy Serie B", "SP1": "Spain La Liga",
-           "SP2": "Spain Segunda", "F1": "France Ligue 1", "F2": "France Ligue 2", "N1": "Netherlands Eredivisie",
-           "B1": "Belgium Pro League", "P1": "Portugal Primeira Liga", "T1": "Turkey Super Lig",
-           "G1": "Greece Super League"}
 LABELS = {
     "pts5": "Points per game, last 5", "gd5": "Goal difference per game, last 5",
     "sotd5": "Shots on target difference, last 5", "over_exp10": "Goals above expectation, last 10",
@@ -60,12 +57,23 @@ def _final(groups, pm, pq, X, y, pm2, pq2, X2):
     return model.Blend().fit(pm, pq, y).predict(pm2, pq2)
 
 
+def _comp(df, fx):
+    """The league's current season label. A calendar-year league starts a new one in January."""
+    last = df.groupby("Div")["Comp"].last()
+    out = []
+    for d, t in zip(fx["Div"], fx["Date"]):
+        c = last.get(d, "")
+        out.append(str(t.year) if d in leagues.EXTRA and "/" not in c else c)
+    return out
+
+
 def analyse(df, fx, now):
     """One card per fixture with everything the agent knows. Uses only results before `now`'s day."""
     day = pd.Timestamp(now).normalize()
     df, n = df[df["Date"] < day].reset_index(drop=True), len(fx)
-    fx = fx.sort_values("Date", kind="stable", ignore_index=True).assign(
-        Season=df["Season"].iloc[-1], **{k: np.nan for k in RESULT_COLS})
+    fx = fx.sort_values("Date", kind="stable", ignore_index=True)
+    fx = fx.assign(
+        Season=df["Season"].iloc[-1], Comp=_comp(df, fx), **{k: np.nan for k in RESULT_COLS})
     xg = np.full((n, 2), np.nan)
     for country, c in fx.groupby("Country"):
         xg[c.index] = model.Ratings(df[df["Country"] == country], day).expected_goals(c)
@@ -83,21 +91,26 @@ def analyse(df, fx, now):
         X = context.matrix(T, M, rules["stats only"])
         stats[m] = factors.Logit().fit([past[m]], X[:-n], y).predict([probs[m]], X[-n:])
         best[m] = data.odds(fx, "Max", m)
+        no_odds = ~np.isfinite(final[m]).all(axis=1)
+        final[m][no_odds] = stats[m][no_odds]
     goals = model.implied_goals(final["1X2"], final["OU2.5"])
     extra, grid = model.extra_markets(goals), model.score_grid(goals)
     T, M, cards = T[-n:], M[-n:], []
     for i, f in fx.iterrows():
         mk = {m: [{"pick": name, "prob": round(final[m][i, k], 4), "stats": round(stats[m][i, k], 4),
-                   "price": best[m][i, k], "edge": round(final[m][i, k] * best[m][i, k] - 1, 4)}
+                   "price": None if no else best[m][i, k],
+                   "edge": None if no else round(final[m][i, k] * best[m][i, k] - 1, 4)}
                   for k, name in enumerate(names)]
-              for m, names in NAMES.items() if np.isfinite(np.r_[final[m][i], best[m][i]]).all()}
+              for m, names in NAMES.items() if np.isfinite(final[m][i]).all()
+              for no in [not np.isfinite(best[m][i]).all()]}
         if not mk:
-            continue  # no odds, or a team with too little history
+            continue  # a team with too little history
         full = len(mk) == len(NAMES)
         top = np.argsort(-grid[i].ravel())[:3] if full else []
         cards.append({
             "date": f["Date"].date().isoformat(), "time": f["Time"] if isinstance(f.get("Time"), str) else "",
-            "div": f["Div"], "league": LEAGUES[f["Div"]], "home": f["HomeTeam"], "away": f["AwayTeam"], "markets": mk,
+            "utc": _utc(f),
+            "div": f["Div"], "league": (leagues.MAIN | leagues.EXTRA)[f["Div"]][1], "home": f["HomeTeam"], "away": f["AwayTeam"], "markets": mk,
             "goals": goals[i].round(2).tolist() if full else None,
             "extra": {k: round(v[i], 4) for k, v in extra.items()} if full else {},
             "scores": [[f"{s // model.GRID}-{s % model.GRID}", round(grid[i].ravel()[s], 4)] for s in top],
@@ -107,15 +120,23 @@ def analyse(df, fx, now):
     return cards
 
 
+def _utc(f):
+    t = f["Time"] if isinstance(f.get("Time"), str) else "12:00"
+    return datetime.fromisoformat(f"{f['Date'].date()} {t}").replace(tzinfo=ZoneInfo("Europe/London")).astimezone(
+        ZoneInfo("UTC")).strftime("%Y-%m-%dT%H:%MZ")
+
+
 def _num(x):
     return None if x != x else round(float(x), 2)
 
 
 def to_log(cards, now):
-    """One log row per fixture and market."""
+    """One log row per fixture and market that has odds."""
     rows = []
     for c in cards:
         for m, picks in c["markets"].items():
+            if picks[0]["price"] is None:
+                continue
             top, bet = max(picks, key=lambda x: x["prob"]), max(picks, key=lambda x: x["edge"])
             row = {"Date": c["date"], "Div": c["div"], "HomeTeam": c["home"], "AwayTeam": c["away"], "Market": m,
                    "Made": f"{now:%Y-%m-%d %H:%M}", "Likely": top["pick"], "LikelyProb": top["prob"],
@@ -198,8 +219,8 @@ def show(argv):
                         and (not a.pick or x["pick"].lower() == a.pick.lower())
                         and (a.date_from or "") <= c["date"] <= (a.date_to or "9")
                         and (not a.stats_agree or x["pick"] == st)
-                        and all((getattr(a, f"min_{k}") is None or x[k] >= getattr(a, f"min_{k}"))
-                                and (getattr(a, f"max_{k}") is None or x[k] <= getattr(a, f"max_{k}"))
+                        and all((getattr(a, f"min_{k}") is None or (x[k] is not None and x[k] >= getattr(a, f"min_{k}")))
+                                and (getattr(a, f"max_{k}") is None or (x[k] is not None and x[k] <= getattr(a, f"max_{k}")))
                                 for k in ("prob", "price", "edge"))):
                     rows.append({"date": c["date"], "div": c["div"], "home": c["home"], "away": c["away"], **x})
     if not rows:
@@ -212,10 +233,19 @@ def show(argv):
 
 def write_page(cards, now):
     payload = {"made": f"{now:%Y-%m-%d %H:%M}", "edge": EDGE, "cards": cards,
-               "used": json.loads(factors.ADMITTED.read_text())}
+               "used": json.loads(factors.ADMITTED.read_text()), "espn": leagues.ESPN}
     text = json.dumps(payload, allow_nan=False)
     CARDS.write_text(text)
     PAGE.write_text((HERE / "page.html").read_text().replace("__DATA__", text.replace("<", "\\u003c")))
+
+
+def _recent(now):
+    """Earlier predictions for matches that kicked off in the last day, kept to show with their scores."""
+    if not CARDS.exists():
+        return []
+    start = pd.Timestamp(now) - pd.Timedelta(days=1)
+    return [c for c in json.loads(CARDS.read_text())["cards"]
+            if start < pd.Timestamp(f"{c['date']} {c['time'] or '00:00'}") <= pd.Timestamp(now)]
 
 
 def run():
@@ -234,8 +264,9 @@ def run():
         print("No upcoming fixtures with odds. They are usually published a few days ahead.")
         return
     cards = analyse(df, fx, now)
-    write_page(cards, now)
     new = to_log(cards, now)
+    live.link(cards)
+    write_page(_recent(now) + cards, now)
     if log is not None:  # the first prediction for a match stands
         old = set(map(tuple, log[KEY].astype(str).to_numpy()))
         new = new[[tuple(k) not in old for k in new[KEY].astype(str).to_numpy()]]
@@ -247,9 +278,11 @@ def run():
 
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) == 2 or sys.argv[1:2] == ["show"] else ""
+    cmd = sys.argv[1] if len(sys.argv) == 2 or sys.argv[1:2] in (["show"], ["live"]) else ""
     if cmd == "show":
         show(sys.argv[2:])
+    elif cmd == "live":
+        live.show("--all" in sys.argv)
     elif cmd == "factors":
         factors.run()
     elif cmd == "run":

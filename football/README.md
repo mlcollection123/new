@@ -1,6 +1,6 @@
 # Football prediction agent
 
-Predicts home/draw/away and over/under 2.5 goals for 18 European divisions. It logs each prediction before kickoff, then scores itself by month. It makes paper bets only and never places a real one.
+Predicts home/draw/away and over/under 2.5 goals for 38 leagues in 27 countries, and shows live scores. It logs each prediction before kickoff, then scores itself by month. It makes paper bets only and never places a real one.
 
 It is independent of the VATcube code in the rest of this repository.
 
@@ -8,13 +8,14 @@ It is independent of the VATcube code in the rest of this repository.
 
     pip install -r requirements.txt
     python agent.py run       # twice a week, for example Tuesday and Friday
+    python agent.py live      # live scores now
     python agent.py show --help   # filter the latest predictions in the terminal
     python agent.py report    # monthly scorecard
     python agent.py factors   # retest every factor group, for example each summer
     python agent.py backtest  # rerun the historical test
     python test_agent.py
 
-`run` also writes `report.html`, a page with every match, all its factors and the filters.
+`run` also writes `report.html`, a page with every match, all its factors, the filters and live scores. Open it in a normal browser, because the scores load from the internet.
 
 Fixtures and odds are published only a few days ahead, so one run a month would miss most matches. Commit `predictions.csv` after each run, because it is the track record.
 
@@ -25,21 +26,32 @@ Fixtures and odds are published only a few days ahead, so one run a month would 
 3. Blend them with the average bookmaker odds, after removing the bookmaker margin.
 4. Flag a paper bet when the blended probability beats the best available price by more than 5%.
 
+## Leagues
+
+`leagues.py` lists them. There are two kinds:
+
+- **Full data (22 divisions):** England 1-5, Scotland 1-4, Germany, Italy, Spain and France 1-2, Netherlands, Belgium, Portugal, Turkey and Greece. These have early odds and match statistics.
+- **Results and closing odds only (16 leagues):** Argentina, Austria, Brazil, China, Denmark, Finland, Ireland, Japan, Mexico, Norway, Poland, Romania, Russia, Sweden, Switzerland and USA. Predictions here are weaker. They have no shot data, and over/under predictions have no odds behind them. The source has published no Russian results since 2 August 2026.
+
+Live scores cover these leagues plus others, including European and domestic cups. They come from ESPN's public scoreboard, which is undocumented and could change or stop. It has no Polish league, and no matches for Scottish League One and Two when checked.
+
 ## Backtest
 
-The test covers 16,199 matches from July 2024 to December 2026. Model settings were tuned on earlier seasons, and every prediction uses only earlier matches. Lower log loss is better.
+The holdout covers July 2024 to December 2026. Model settings were tuned on earlier seasons, and every prediction uses only earlier matches. Lower log loss is better.
 
-| Home/draw/away | Log loss | Most likely outcome correct |
+| Home/draw/away, 18,594 matches with full data | Log loss | Most likely outcome correct |
 |---|---|---|
-| Our model, no odds | 1.0100 | 49.6% |
-| Bookmaker average, before the match | 0.9952 | 51.0% |
-| Blend (what the agent uses) | 0.9946 | 50.9% |
-| Bookmaker average, closing | 0.9918 | 51.4% |
+| Our model, no odds | 1.0158 | 49.5% |
+| Bookmaker average, before the match | 0.9984 | 50.8% |
+| Blend (what the agent uses) | 0.9979 | 50.9% |
+| Bookmaker average, closing | 0.9949 | 51.2% |
+
+In the 16 other leagues (11,245 matches), our model scored 1.0277 and the closing odds 1.0059.
 
 - The model alone loses to the bookmakers. Betting on it at Bet365 prices lost 13% per unit staked.
-- The blend's gain over the bookmaker average is within noise (+0.00056, +/- 0.00060).
-- Home/draw/away paper bets at the 5% threshold returned +7.2% over 698 bets, with a 95% range of -2.2% to +16.6%. That does not prove a profit.
-- That result assumes the best price across all bookmakers on every bet. The 5% threshold was also chosen after seeing it, so only new logged predictions can confirm it.
+- The blend's gain over the bookmaker average is within noise (+0.00042, +/- 0.00047).
+- Home/draw/away paper bets at the 5% threshold returned +11.4% over 412 bets, with a 95% range of -1.3% to +24.1%. That does not prove a profit.
+- That result assumes the best price across all bookmakers on every bet. The 5% threshold was also chosen after seeing an earlier run, so only new logged predictions can confirm it.
 
 ## Factors
 
@@ -47,7 +59,7 @@ Each match shows 11 groups of factors: form, momentum, fatigue, table pressure, 
 
 `factors.py` tests each group on seasons it has not seen. A group affects the final probabilities only if it clearly helps on the 2022-24 seasons. Later seasons then check that choice.
 
-- Without odds, style and table pressure helped. The "stats only" probabilities use them. On the later seasons style held up, but the table pressure gain was within noise.
+- Without odds, style, form and table pressure helped, plus venue form for over/under. The "stats only" probabilities use them. `admitted.json` lists them.
 - On top of bookmaker odds, no group helped. Using all of them at once scored worse than using none. The final probabilities therefore use none.
 
 Fatigue counts league matches only. Live predictions do not use cup matches, lineups, injuries, suspensions, manager changes, weather or news.
@@ -64,4 +76,4 @@ Lineup data: [11footy](https://github.com/fm-devlab/11footy-dataset), CC BY-NC 4
 
 ## Data
 
-Results and odds come from football-data.co.uk. If that site is blocked, the agent uses a third-party GitHub mirror of it, which could stop updating at any time.
+Results and odds come from football-data.co.uk. If that site fails, the agent uses a third-party GitHub mirror, which covers only 18 of the divisions and could stop updating.

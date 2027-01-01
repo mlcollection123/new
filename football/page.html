@@ -8,18 +8,23 @@ header,main{padding:24px max(4vw,16px)}header{background:#14532f;color:#fff}
 header>*,main{max-width:1180px;margin-inline:auto}
 h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 8px}header p{margin:0 auto 4px;max-width:1180px}
 .warn{background:var(--card);color:#14211a;padding:8px 12px;border-radius:4px;margin-top:12px!important}
-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;background:var(--panel);padding:16px;border-radius:6px}
+form .main{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}form{background:var(--panel);padding:16px;border-radius:6px}
 label{font-size:14px;color:var(--mute);display:block}
 input,select,button{font:inherit;width:100%;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
 .ck{display:flex;align-items:center;gap:8px;color:var(--ink)}.ck input{width:20px;min-height:20px;flex:none}
 :focus-visible{outline:3px solid var(--card);outline-offset:1px}
 #count{margin:16px 0 4px;font-weight:600}
-details{border-top:1px solid var(--line)}summary{cursor:pointer;padding:14px 0;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.5fr) minmax(0,1fr);gap:8px 20px;align-items:center;list-style:none}
-summary small,.note{color:var(--mute);font-size:14px}summary b{font-size:18px}
-.bar{display:flex;height:28px;border-radius:3px;overflow:hidden;font-size:13px;font-weight:600}
-.bar i{font-style:normal;display:grid;place-items:center;overflow:hidden;color:light-dark(#fff,#0f1a14)}
-.bar .d{color:light-dark(#14211a,#fff)}
-.tag{background:var(--card);color:#14211a;border-radius:3px;padding:1px 7px;font-size:14px;font-weight:600}
+.day{font-size:16px;margin:16px 0 8px}
+.lg{border-bottom:1px solid var(--line)}.lg>summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px;color:var(--ink)}.lg>summary b{font-size:20px}.lg>summary span{color:var(--mute);flex:none}.lg>summary span::after{content:' +';font-weight:700}.lg[open]>summary span::after{content:' \2212'}
+.g{border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:12px}
+.g header{all:unset;display:block;margin-bottom:12px}.g header b{font-size:20px;display:block;line-height:1.25}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px 28px}.two h3{font-size:16px;margin:0 0 6px}
+.o{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.o div{background:var(--panel);border-radius:6px;padding:10px 6px;text-align:center;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.o strong{display:block;font-size:24px;line-height:1.2}.o .top{background:#14532f;color:#fff}
+.g p{margin:8px 0 0}.g details{margin-top:12px}summary{cursor:pointer;padding:8px 0;color:var(--mute);min-height:40px}
+#more{margin-top:12px}#more>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}[hidden]{display:none!important}
+small,.note{color:var(--mute);font-size:14px}
 .body{padding:4px 0 24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:20px 32px}
 h2{font-size:17px;margin:8px 0 4px}table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;vertical-align:top}
@@ -28,42 +33,40 @@ td:first-child,th:first-child{text-align:left;padding-left:0}th{color:var(--mute
 #live{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:4px 32px;margin-bottom:32px}#live h3{font-size:15px;margin:12px 0 2px}
 .m{display:grid;grid-template-columns:5.4em minmax(0,1fr) auto;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}.m b{font-variant-numeric:tabular-nums;text-align:right}.m small{color:var(--mute)}
 .on{color:light-dark(#b3261e,#ff8a80);font-weight:600}h2.big{font-size:24px;margin:8px 0 0}
-@media(max-width:700px){summary{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
 <header><h1>Football predictions and live scores</h1><p id="made"></p>
-<p class="warn">Paper bets only. In testing, no factor beat the bookmaker odds, so a high probability is not a reason to bet.</p></header>
-<main><h2 class="big">Live scores</h2><p class="note" id="lmsg" role="status">Loading live scores.</p>
-<div class="seg" role="group" aria-label="Live scores shown"><button type="button" data-s="in" aria-pressed="true">Live now</button><button type="button" data-s="post" aria-pressed="false">Finished</button><button type="button" data-s="pre" aria-pressed="false">Later today</button></div>
-<div id="live"></div><h2 class="big">Predictions</h2><p></p><form id="f">
+<p class="warn">A likely win is not a good bet by itself. In testing, these predictions did not beat the bookmakers.</p></header>
+<main><div class="seg" id="tabs" role="group" aria-label="View"><button type="button" data-v="pred" aria-pressed="true">Predictions</button><button type="button" data-v="scores" aria-pressed="false">Live scores</button></div>
+<section id="scores" hidden><p class="note" id="lmsg" role="status">Loading live scores.</p>
+<div class="seg" id="which" role="group" aria-label="Live scores shown"><button type="button" data-s="in" aria-pressed="true">Live now</button><button type="button" data-s="post" aria-pressed="false">Finished</button><button type="button" data-s="pre" aria-pressed="false">Later today</button></div>
+<div id="live"></div></section>
+<section id="pred"><form id="f"><div class="main">
 <label>Team<input id="team" type="search"></label>
 <label>League<select id="league"><option value="">All leagues</option></select></label>
 <label>Date<select id="date"><option value="">All dates</option></select></label>
+<label>Order by<select id="sort"><option value="time">League</option><option value="w">Most certain winner</option><option value="g">Most certain goals</option></select></label></div>
+<details id="more"><summary>More filters</summary><div>
+<label>Winner chance from, %<input id="minw" type="number" min="0" max="100"></label>
+<label>Winner odds from<input id="mino" type="number" min="1" step="0.1"></label>
+<label>Goals chance from, %<input id="ming" type="number" min="0" max="100"></label>
+<label>Goals<select id="ou"><option value="">Over or under</option><option>Over 2.5</option><option>Under 2.5</option></select></label>
 <label>Status<select id="st"><option value="">All</option><option value="pre">Not started</option><option value="in">Live now</option><option value="post">Finished</option></select></label>
-<label>Outcome<select id="pick"><option value="">Most likely result</option></select></label>
-<label>Chance from, %<input id="minp" type="number" min="0" max="100"></label>
-<label>Chance to, %<input id="maxp" type="number" min="0" max="100"></label>
-<label>Best odds from<input id="mino" type="number" min="1" step="0.1"></label>
-<label>Best odds to<input id="maxo" type="number" min="1" step="0.1"></label>
-<label>Edge from, %<input id="mine" type="number" step="1"></label>
-<label>Rested at least, days<input id="rest" type="number" min="0" max="14"></label>
-<label>Sort by<select id="sort"><option value="time">Kickoff</option><option value="p">Chance</option><option value="o">Best odds</option><option value="e">Edge</option><option value="gap">Stats model disagrees most</option></select></label>
-<label class="ck"><input id="agree" type="checkbox">Stats model agrees</label>
-<label class="ck"><input id="paper" type="checkbox">Paper bets only</label>
-<button type="reset">Clear filters</button></form>
-<p id="count" aria-live="polite"></p><p class="note">Open a match to see everything behind it. Odds and edge exist only for results and over/under 2.5.</p>
-<div id="list"></div></main>
+<button type="reset">Clear filters</button></div></details></form>
+<p id="count" aria-live="polite"></p><p class="note">Tap a league to open it. Green is the most likely outcome. The percentage is our chance. Odds are the best bookmaker price we found.</p>
+<div id="list"></div></section></main>
 <script>{
 const D=__DATA__,$=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),pc=x=>(100*x).toFixed(0)+'%',sg=x=>(x>0?'+':'')+(100*x).toFixed(1)+'%';
 const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
 $('made').textContent=D.cards.length+' matches, analysed '+nice(D.made.slice(0,10))+' at '+D.made.slice(11)+' UK time';
+const BIG=['England Premier League','Spain La Liga','Italy Serie A','Germany Bundesliga','France Ligue 1','Netherlands Eredivisie','Portugal Primeira Liga','England Championship','Greece Super League','Turkey Super Lig','Belgium Pro League','Scotland Premiership','USA MLS','Brazil Serie A','Argentina Liga Profesional'];
+const rank=k=>BIG.includes(k)?BIG.indexOf(k):99;
 const opt=(id,v)=>v.forEach(([a,b])=>$(id).add(new Option(b,a)));
-opt('league',[...new Set(D.cards.map(c=>c.league))].sort().map(x=>[x,x]));
+opt('league',[...new Set(D.cards.map(c=>c.league))].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b)).map(x=>[x,x]));
 opt('date',[...new Set(D.cards.map(c=>c.date))].sort().map(x=>[x,nice(x)]));
-opt('pick',['Home','Draw','Away','Over 2.5','Under 2.5',...Object.keys(D.cards.find(c=>c.goals)?.extra||{})].map(x=>[x,x]));
 const all=c=>Object.values(c.markets).flat(),res=c=>c.markets['1X2'],max=(a,k)=>a.reduce((x,y)=>y[k]>x[k]?y:x);
-const choose=(c,n)=>n?all(c).find(x=>x.pick===n)||(n in c.extra?{pick:n,prob:c.extra[n]}:null):res(c)?max(res(c),'prob'):null;
-const lead=(c,x)=>{const m=Object.values(c.markets).find(m=>m.includes(x));return m&&max(m,'stats')===x};
+const ou=c=>c.markets['OU2.5'],choose=c=>res(c)?max(res(c),'prob'):null;
 const num=i=>$(i).value===''?null:+$(i).value;
 const tbl=(h,r)=>`<table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${r.map(a=>`<tr>${a.map(x=>`<td>${esc(x??'unknown')}</td>`).join('')}</tr>`).join('')}</table>`;
 const body=c=>`<div><h2>Probabilities</h2>${tbl(['Outcome','Final','Stats only','Best odds','Edge'],all(c).map(x=>[x.pick,pc(x.prob),pc(x.stats),x.price?x.price.toFixed(2):'no odds',x.edge===null?'':sg(x.edge)]))}
@@ -71,38 +74,41 @@ const body=c=>`<div><h2>Probabilities</h2>${tbl(['Outcome','Final','Stats only',
 ${c.goals?`<div><h2>Goals</h2>${tbl(['Market','Chance'],[['Expected goals',c.goals.map(x=>x.toFixed(1)).join(' to ')],...Object.entries(c.extra).map(([k,v])=>[k,pc(v)]),...c.scores.map(([s,p])=>['Score '+s,pc(p)])])}</div>`:''}
 ${Object.entries(c.factors).map(([g,f])=>`<div><h2>${esc(g[0].toUpperCase()+g.slice(1))}</h2>${tbl(['',c.home,c.away],Object.entries(f).map(([k,v])=>[k,...v]))}</div>`).join('')}
 <div><h2>Match</h2>${tbl(['',''],Object.entries(c.match).map(([k,v])=>[k,['Midweek','Evening kickoff'].includes(k)?(v?'Yes':'No'):k==='Season played'&&v!=null?pc(v):v]))}</div>`;
-const row=({c,x})=>{const r=res(c),b=all(c).filter(y=>y.edge>D.edge);
-return`<details data-i="${D.cards.indexOf(c)}"><summary><span><small>${nice(c.date)} ${esc(c.time)}, ${esc(c.league)}</small> <span data-e="${esc(c.espn||'')}">${score(c)}</span><br><b>${esc(c.home)} v ${esc(c.away)}</b></span>
-<span>${r?`<span class="bar" role="img" aria-label="Home ${pc(r[0].prob)}, draw ${pc(r[1].prob)}, away ${pc(r[2].prob)}">${r.map((y,i)=>`<i class="${'hda'[i]}" style="width:${100*y.prob}%;background:var(--${['home','draw','away'][i]})">${pc(y.prob)}</i>`).join('')}</span>`:''}</span>
-<span>${esc(x.pick)} ${pc(x.prob)}<br><small>${x.price?`best odds ${x.price.toFixed(2)}, edge ${sg(x.edge)}`:`fair odds ${(1/x.prob).toFixed(2)}`}</small>${b.map(y=>` <span class="tag">Paper bet: ${esc(y.pick)}</span>`).join('')}</span></summary><div class="body"></div></details>`};
+const box=(a,names)=>{const t=max(a,'prob');return`<div class="o">${a.map((x,i)=>`<div${x===t?' class="top"':''}>${esc(names[i])}<strong>${pc(x.prob)}</strong>${x.price?'odds '+x.price.toFixed(2):'no odds'}</div>`).join('')}</div>`};
+const row=c=>{const w=res(c),g=ou(c);return`<article class="g"><header><small>${esc(c.time)} ${esc(c.league)}</small> <span data-e="${esc(c.espn||'')}">${score(c)}</span><b>${esc(c.home)} v ${esc(c.away)}</b></header>
+<div class="two">${w?`<div><h3>Who wins</h3>${box(w,[c.home,'Draw',c.away])}</div>`:''}${g?`<div><h3>Goals in the match</h3>${box(g,['3 or more','2 or fewer'])}</div>`:''}</div>
+${c.scores.length?`<p>Most likely score: <b>${esc(c.scores[0][0])}</b> <small>(${pc(c.scores[0][1])} chance)</small></p>`:''}
+<details data-i="${D.cards.indexOf(c)}"><summary>See all stats</summary><div class="body"></div></details></article>`};
 const LIVE=new Map();let shown='in';
 const score=c=>{const l=LIVE.get(c.espn);return!l||l.state==='pre'?'':l.off?`<b>${esc(l.detail)}</b>`:`<b class="${l.state==='in'?'on':''}">${esc(l.h)}-${esc(l.a)}</b> <small>${esc(l.detail)}</small>`};
 const started=c=>LIVE.get(c.espn)?.state||(new Date()>new Date(c.utc)?'unknown':'pre');
 const board=()=>{const g={};[...LIVE.values()].filter(l=>l.state===shown&&(shown==='in'||l.today)).sort((a,b)=>a.date.localeCompare(b.date)).forEach(l=>(g[l.league]??=[]).push(l));
 const mine=new Map(D.cards.filter(c=>c.espn).map(c=>[c.espn,c]));
-$('live').innerHTML=Object.keys(g).sort().map(k=>`<section><h3>${esc(k)}</h3>${g[k].map(l=>{const c=mine.get(l.id),x=c&&choose(c,'');return`<div class="m"><span class="${shown==='in'?'on':''}">${esc(shown==='pre'?new Date(l.date).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):l.detail)}</span><span>${esc(l.home)}<br>${esc(l.away)}${x?`<br><small>Prediction: ${esc(x.pick)} ${pc(x.prob)}</small>`:''}</span><b>${shown==='pre'||l.off?'':esc(l.h)+'<br>'+esc(l.a)}</b></div>`}).join('')}</section>`).join('')||`<p>${{in:'No match is live right now.',post:'No match has finished yet today.',pre:'No more matches today.'}[shown]}</p>`};
+$('live').innerHTML=Object.keys(g).sort().map(k=>`<section><h3>${esc(k)}</h3>${g[k].map(l=>{const c=mine.get(l.id),x=c&&choose(c);return`<div class="m"><span class="${shown==='in'?'on':''}">${esc(shown==='pre'?new Date(l.date).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):l.detail)}</span><span>${esc(l.home)}<br>${esc(l.away)}${x?`<br><small>Prediction: ${esc(x.pick)} ${pc(x.prob)}</small>`:''}</span><b>${shown==='pre'||l.off?'':esc(l.h)+'<br>'+esc(l.a)}</b></div>`}).join('')}</section>`).join('')||`<p>${{in:'No match is live right now.',post:'No match has finished yet today.',pre:'No more matches today.'}[shown]}</p>`};
 const load=async(day,today)=>{const q=await fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard'+day);if(!q.ok)throw Error(q.status);
 for(const e of(await q.json()).events){const s={};e.competitions[0].competitors.forEach(t=>s[t.homeAway]=t);const t=e.status.type,i=(e.uid.match(/~l:(\d+)/)||[])[1];
 LIVE.set(e.id,{id:e.id,today,date:e.date,state:t.state,detail:t.shortDetail,league:D.espn[i]||'Other competitions',home:s.home.team.displayName,away:s.away.team.displayName,off:/POSTPONED|CANCEL|ABANDON/.test(t.name),h:s.home.score,a:s.away.score})}};
 const tick=async()=>{if(document.hidden&&LIVE.size)return;try{await load('',true);$('lmsg').textContent='Updated '+new Date().toLocaleTimeString('en-GB')+'. Refreshes every minute. Source: ESPN.'}
 catch{$('lmsg').textContent=LIVE.size?'Live scores stopped updating. Trying again every minute.':'Live scores could not load. Open this file in a normal browser with an internet connection.';if(!LIVE.size)return}
 board();document.querySelectorAll('[data-e]').forEach(n=>{const c=D.cards.find(c=>c.espn&&c.espn===n.dataset.e);if(c)n.innerHTML=score(c)});if($('st').value)draw()};
-const draw=()=>{const open=new Set([...document.querySelectorAll('#list details[open]')].map(d=>d.dataset.i));const q=$('team').value.trim().toLowerCase(),n=$('pick').value,
-lim=(v,a,b)=>(a===null||v>=a)&&(b===null||v<=b),R=num('rest'),s=$('sort').value;
-let L=D.cards.map(c=>({c,x:choose(c,n)})).filter(({c,x})=>x&&(c.home+'|'+c.away).toLowerCase().includes(q)
-&&(!$('league').value||c.league===$('league').value)&&(!$('date').value||c.date===$('date').value)&&(!$('st').value||started(c)===$('st').value)
-&&lim(100*x.prob,num('minp'),num('maxp'))
-&&(num('mino')===null&&num('maxo')===null||x.price&&lim(x.price,num('mino'),num('maxo')))
-&&(num('mine')===null||x.edge!=null&&100*x.edge>=num('mine'))
-&&(R===null||Object.values(c.factors.fatigue)[0].every(v=>v!==null&&v>=R))
-&&(!$('agree').checked||lead(c,x))&&(!$('paper').checked||all(c).some(y=>y.edge>D.edge)));
-const key={time:r=>0,p:r=>-r.x.prob,o:r=>-(r.x.price||0),e:r=>-(r.x.edge??-9),gap:r=>-Math.abs(r.x.prob-(r.x.stats??r.x.prob))}[s];
-L.sort((a,b)=>key(a)-key(b)||(a.c.date+a.c.time).localeCompare(b.c.date+b.c.time));
+const OPEN=new Set([[...new Set(D.cards.map(c=>c.league))].sort((a,b)=>rank(a)-rank(b))[0]]);
+const draw=()=>{const open=new Set([...document.querySelectorAll('#list .g details[open]')].map(d=>d.dataset.i));const q=$('team').value.trim().toLowerCase(),W=num('minw'),O=num('mino'),G=num('ming'),top=(m,k='prob')=>m?max(m,'prob')[k]:null;
+const L=D.cards.filter(c=>(c.home+'|'+c.away).toLowerCase().includes(q)&&(!$('league').value||c.league===$('league').value)
+&&(!$('date').value||c.date===$('date').value)&&(!$('st').value||started(c)===$('st').value)
+&&(W===null||res(c)&&100*top(res(c))>=W)&&(O===null||res(c)&&top(res(c),'price')>=O)
+&&(G===null||ou(c)&&100*top(ou(c))>=G)&&(!$('ou').value||ou(c)&&top(ou(c),'pick')===$('ou').value));
+const by=$('sort').value,key=c=>by==='w'?-top(res(c)):by==='g'?-top(ou(c)):0;
+L.sort((a,b)=>key(a)-key(b)||(a.date+a.time).localeCompare(b.date+b.time));
 $('count').textContent=L.length?`${L.length} of ${D.cards.length} matches`:'No match passes these filters. Clear one to see more.';
-$('list').innerHTML=L.map(row).join('');open.forEach(i=>{const d=document.querySelector(`#list [data-i="${i}"]`);if(d)d.open=true})};
-$('list').addEventListener('toggle',e=>{const b=e.target.querySelector('.body');if(e.target.open&&!b.innerHTML)b.innerHTML=body(D.cards[e.target.dataset.i])},true);
+const days=a=>{let day='';return a.map(c=>{const h=c.date!==day?`<h3 class="day">${nice(c.date)}</h3>`:'';day=c.date;return h+row(c)}).join('')};
+if(by==='time'){const g=new Map();L.forEach(c=>g.has(c.league)?g.get(c.league).push(c):g.set(c.league,[c]));
+$('list').innerHTML=[...g].sort((a,b)=>rank(a[0])-rank(b[0])||a[0].localeCompare(b[0])).map(([k,a])=>`<details class="lg" data-l="${esc(k)}"${L.length<=12||g.size===1||OPEN.has(k)?' open':''}><summary><b>${esc(k)}</b><span>${a.length} ${a.length===1?'match':'matches'}</span></summary>${days(a)}</details>`).join('')}
+else $('list').innerHTML=L.map(c=>`<p class="note">${nice(c.date)}</p>`+row(c)).join('');
+open.forEach(i=>{const d=document.querySelector(`#list [data-i="${i}"]`);if(d)d.open=true})};
+$('list').addEventListener('toggle',e=>{if(e.target.matches('.lg')){OPEN[e.target.open?'add':'delete'](e.target.dataset.l);return}const b=e.target.querySelector('.body');if(e.target.open&&!b.innerHTML)b.innerHTML=body(D.cards[e.target.dataset.i])},true);
 $('f').addEventListener('input',draw);$('f').addEventListener('submit',e=>e.preventDefault());$('f').addEventListener('reset',()=>setTimeout(draw));
-document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;shown=b.dataset.s;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(LIVE.size)board()});
+$('which').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;shown=b.dataset.s;document.querySelectorAll('#which button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(LIVE.size)board()});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('tabs').children){const on=x===b;x.setAttribute('aria-pressed',on);$(x.dataset.v).hidden=!on}});
 draw();tick();setInterval(tick,60000);
 load('?dates='+new Date(Date.now()-864e5).toISOString().slice(0,10).replace(/-/g,''),false).then(tick,()=>{});
 }</script></body></html>
